@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
-  appId: 'com.edubarg.personalbank',
+  appId: 'com.edubarg.thorn',
   appName: 'Thorn',
   webDir: 'dist',
   plugins: {
@@ -13,7 +13,7 @@ const config: CapacitorConfig = {
     },
   },
   server: {
-    androidScheme: 'http',
+    androidScheme: 'https',
     cleartext: true,
   },
 }

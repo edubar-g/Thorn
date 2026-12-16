@@ -1,4 +1,4 @@
-package com.edubarg.personalbank;
+package com.edubarg.thorn;
 
 import android.content.pm.PackageManager;
 import android.os.Build;

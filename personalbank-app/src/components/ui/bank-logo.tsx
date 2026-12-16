@@ -4,6 +4,10 @@ import { useState } from 'react'
 const BANK_LOGOS: Array<{ match: string; src: string }> = [
   { match: 'revolut', src: '/banks/revolut.png' },
   { match: 'unicaja', src: '/banks/unicaja.png' },
+  { match: 'trade republic', src: '/banks/trade-republic.png' },
+  { match: 'traderepublic', src: '/banks/trade-republic.png' },
+  { match: 'myinvestor', src: '/banks/myinvestor.png' },
+  { match: 'my investor', src: '/banks/myinvestor.png' },
 ]
 
 function getBankLogoSrc(bankName?: string | null): string | null {

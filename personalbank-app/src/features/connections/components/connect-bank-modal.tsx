@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { AlertCircle, ExternalLink, Loader2, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { env } from '../../../config/env'
 import { useBackHandler } from '../../../lib/back-handler'
 import { useScrollLock } from '../../../lib/scroll-lock'
 import {
@@ -20,7 +21,7 @@ export function ConnectBankModal({ open, onClose }: ConnectBankModalProps) {
 
   const [bankName, setBankName] = useState('')
   const [bankCountry, setBankCountry] = useState('ES')
-  const [validityDays, setValidityDays] = useState(90)
+  const [validityDays, setValidityDays] = useState(89)
   const [extendedHistory, setExtendedHistory] = useState(true)
 
   const mutation = useMutation({
@@ -32,20 +33,30 @@ export function ConnectBankModal({ open, onClose }: ConnectBankModalProps) {
 
   if (!open) return null
 
+  const callbackOrigin = (env.apiBaseUrl || window.location.origin).replace(
+    /\/+$/,
+    '',
+  )
+  const redirectUrl = `${callbackOrigin}/callback`
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     const state = crypto.randomUUID()
     sessionStorage.setItem(OAUTH_STATE_STORAGE_KEY, state)
 
-    const validUntil = new Date(
-      Date.now() + validityDays * 24 * 60 * 60 * 1000,
-    ).toISOString()
+    // Subtract a 10-minute safety margin so exact 90-day PSD2 limits (7,776,000s)
+    // are never exceeded by client/server clock skew.
+    const validityMs = Math.max(
+      60 * 60 * 1000,
+      validityDays * 24 * 60 * 60 * 1000 - 10 * 60 * 1000,
+    )
+    const validUntil = new Date(Date.now() + validityMs).toISOString()
 
     mutation.mutate({
       bankName: bankName.trim(),
       bankCountry: bankCountry.trim().toUpperCase(),
       state,
-      redirectUrl: `${window.location.origin}/callback`,
+      redirectUrl,
       validUntil,
       customerType: 'personal',
       extendedHistory,
@@ -93,7 +104,7 @@ export function ConnectBankModal({ open, onClose }: ConnectBankModalProps) {
               <span>
                 {mutation.error instanceof Error
                   ? mutation.error.message
-                  : `No se pudo iniciar la autorización. Verifica el nombre exacto del banco y la redirect URL (${window.location.origin}/callback) en Enable Banking.`}
+                  : `No se pudo iniciar la autorización. Verifica el nombre exacto del banco y la redirect URL (${redirectUrl}) en Enable Banking.`}
               </span>
             </div>
           )}
@@ -169,7 +180,7 @@ export function ConnectBankModal({ open, onClose }: ConnectBankModalProps) {
           </label>
 
           <p className="text-[11px] text-slate-500">
-            Redirect URL: <code className="text-slate-700">{window.location.origin}/callback</code>
+            Redirect URL: <code className="text-slate-700">{redirectUrl}</code>
           </p>
 
           <div className="pt-2 flex items-center justify-end gap-2.5">

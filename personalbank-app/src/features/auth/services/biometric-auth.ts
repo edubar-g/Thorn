@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { NativeBiometric } from '@capgo/capacitor-native-biometric'
 
 const PROFILE_STORAGE_KEY = 'personalbank.auth.profile.v1'
-const BIOMETRIC_SERVER = 'com.edubarg.personalbank'
+const BIOMETRIC_SERVER = 'com.edubarg.thorn'
 
 export interface RememberedProfile {
   username: string
