@@ -5,8 +5,8 @@ import type { BudgetCategory, BudgetCategoryInput } from '../types/budget.types'
 
 export const budgetsKeys = {
   all: ['budgets'] as const,
-  period: (dateFrom?: string, dateTo?: string) =>
-    ['budgets', { dateFrom, dateTo }] as const,
+  period: (dateFrom?: string, dateTo?: string, month?: string) =>
+    ['budgets', { dateFrom, dateTo, month }] as const,
 }
 
 function buildMonthQuery(month?: string): string {
@@ -16,18 +16,24 @@ function buildMonthQuery(month?: string): string {
 export function fetchBudgets(
   dateFrom?: string,
   dateTo?: string,
+  month?: string,
 ): Promise<BudgetCategory[]> {
   const params = new URLSearchParams()
   if (dateFrom) params.set('dateFrom', dateFrom)
   if (dateTo) params.set('dateTo', dateTo)
+  if (month) params.set('month', month)
   const qs = params.toString()
   return apiRequest<BudgetCategory[]>(`/api/budgets${qs ? `?${qs}` : ''}`)
 }
 
-export function budgetsQueryOptions(dateFrom?: string, dateTo?: string) {
+export function budgetsQueryOptions(
+  dateFrom?: string,
+  dateTo?: string,
+  month?: string,
+) {
   return queryOptions({
-    queryKey: budgetsKeys.period(dateFrom, dateTo),
-    queryFn: () => fetchBudgets(dateFrom, dateTo),
+    queryKey: budgetsKeys.period(dateFrom, dateTo, month),
+    queryFn: () => fetchBudgets(dateFrom, dateTo, month),
   })
 }
 

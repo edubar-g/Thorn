@@ -1,10 +1,13 @@
 package com.edubarg.personalbank.planning.infrastructure.adapter.input.rest;
 
+import com.edubarg.personalbank.planning.application.port.input.ManageBillingCyclesUseCase;
 import com.edubarg.personalbank.planning.application.port.input.ManageBudgetsUseCase;
 import com.edubarg.personalbank.planning.application.port.input.ManageGoalsUseCase;
 import com.edubarg.personalbank.planning.application.port.input.ManageInstallmentsUseCase;
 import com.edubarg.personalbank.planning.application.port.input.ManageMonthlyLimitUseCase;
 import com.edubarg.personalbank.planning.application.port.input.ManageRecurringExpensesUseCase;
+import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.BillingCycleStartRequest;
+import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.BillingCycleStartResponse;
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.BudgetAssignmentRequest;
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.BudgetRequest;
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.BudgetResponse;
@@ -30,6 +33,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class PlanningController {
     private final ManageBudgetsUseCase budgets;
+    private final ManageBillingCyclesUseCase billingCycles;
     private final ManageGoalsUseCase goals;
     private final ManageRecurringExpensesUseCase recurringExpenses;
     private final ManageInstallmentsUseCase installments;
@@ -39,8 +43,9 @@ public class PlanningController {
     @GetMapping("/budgets")
     public List<BudgetResponse> listBudgets(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo) {
-        return mapper.budgetSummaryListToResponseList(budgets.list(dateFrom, dateTo));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @RequestParam(required = false) String month) {
+        return mapper.budgetSummaryListToResponseList(budgets.list(dateFrom, dateTo, month));
     }
 
     @PostMapping("/budgets")
@@ -153,7 +158,25 @@ public class PlanningController {
     @GetMapping("/monthly-limit")
     public MonthlyLimitResponse getMonthlyLimit(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo) {
-        return mapper.monthlyLimitSummaryToResponse(monthlyLimit.get(dateFrom, dateTo));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @RequestParam(required = false) String month) {
+        return mapper.monthlyLimitSummaryToResponse(monthlyLimit.get(dateFrom, dateTo, month));
+    }
+
+    @GetMapping("/billing-cycles")
+    public List<BillingCycleStartResponse> listBillingCycles() {
+        return mapper.billingCycleStartListToResponseList(billingCycles.list());
+    }
+
+    @PutMapping("/billing-cycles")
+    public BillingCycleStartResponse markBillingCycleStart(@RequestBody BillingCycleStartRequest request) {
+        return mapper.billingCycleStartToResponse(
+                billingCycles.mark(request.transactionKey(), request.startDate()));
+    }
+
+    @DeleteMapping("/billing-cycles/{yearMonth}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteBillingCycleStart(@PathVariable String yearMonth) {
+        billingCycles.remove(yearMonth);
     }
 }

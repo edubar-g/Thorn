@@ -18,6 +18,10 @@ import {
   BudgetsWidget,
   type BudgetsWidgetHandle,
 } from '../../features/budgets/components/budgets-widget'
+import {
+  billingCyclesKeys,
+  billingCyclesQueryOptions,
+} from '../../features/dashboard/api/billing-cycles-api'
 import { monthlyLimitQueryOptions } from '../../features/dashboard/api/monthly-limit-api'
 import { DailyActivityModal } from '../../features/dashboard/components/daily-activity-modal'
 import { MonthSelector } from '../../features/dashboard/components/month-selector'
@@ -28,6 +32,10 @@ import {
 } from '../../features/dashboard/components/recent-expenses-card'
 import { RemainingBalanceHero } from '../../features/dashboard/components/remaining-balance-hero'
 import { SummaryKpis } from '../../features/dashboard/components/summary-kpis'
+import {
+  getCycleRange,
+  resolveCurrentCyclePeriod,
+} from '../../features/dashboard/utils/billing-cycle.utils'
 import { computeMonthlyMetrics } from '../../features/dashboard/utils/dashboard.utils'
 import { GoalsPanel } from '../../features/goals/components/goals-panel'
 import type { GoalAccountOption } from '../../features/goals/types/goal.types'
@@ -40,16 +48,24 @@ import {
   getTransactionKey,
   getTransactionTitle,
 } from '../../features/transactions/utils/transaction.utils'
-import { getMonthRange } from '../../utils/format'
 
 export function DashboardRoute() {
   const queryClient = useQueryClient()
-  const [currentPeriod] = useState(() => {
-    const now = new Date()
-    return { year: now.getFullYear(), month: now.getMonth() }
-  })
-  const [selectedYear, setSelectedYear] = useState(currentPeriod.year)
-  const [selectedMonth, setSelectedMonth] = useState(currentPeriod.month)
+  const billingCyclesQuery = useQuery(billingCyclesQueryOptions())
+  const billingCycles = useMemo(
+    () => billingCyclesQuery.data ?? [],
+    [billingCyclesQuery.data],
+  )
+  const currentPeriod = useMemo(
+    () => resolveCurrentCyclePeriod(billingCycles),
+    [billingCycles],
+  )
+  const [manualPeriod, setManualPeriod] = useState<{
+    year: number
+    month: number
+  } | null>(null)
+  const selectedYear = manualPeriod?.year ?? currentPeriod.year
+  const selectedMonth = manualPeriod?.month ?? currentPeriod.month
   const [refreshing, setRefreshing] = useState(false)
   const budgetsWidgetRef = useRef<BudgetsWidgetHandle>(null)
   const [dailyActivityState, setDailyActivityState] = useState<{
@@ -62,8 +78,8 @@ export function DashboardRoute() {
   }>({ open: false, origin: null })
 
   const monthRange = useMemo(
-    () => getMonthRange(selectedYear, selectedMonth),
-    [selectedYear, selectedMonth],
+    () => getCycleRange(selectedYear, selectedMonth, billingCycles),
+    [selectedYear, selectedMonth, billingCycles],
   )
 
   const isCurrentMonth =
@@ -75,10 +91,18 @@ export function DashboardRoute() {
     periodTransactionsQueryOptions(monthRange.dateFrom, monthRange.dateTo),
   )
   const budgetsQuery = useQuery(
-    budgetsQueryOptions(monthRange.dateFrom, monthRange.dateTo),
+    budgetsQueryOptions(
+      monthRange.dateFrom,
+      monthRange.dateTo,
+      monthRange.yearMonth,
+    ),
   )
   const monthlyLimitQuery = useQuery(
-    monthlyLimitQueryOptions(monthRange.dateFrom, monthRange.dateTo),
+    monthlyLimitQueryOptions(
+      monthRange.dateFrom,
+      monthRange.dateTo,
+      monthRange.yearMonth,
+    ),
   )
   const assignmentsQuery = useQuery(budgetAssignmentsQueryOptions())
   const assignBudgetMutation = useAssignBudgetMutation()
@@ -128,13 +152,8 @@ export function DashboardRoute() {
         signedAmount: getSignedAmount(tx),
         currency: tx.money?.currency || 'EUR',
       }))
-    return computeMonthlyMetrics(
-      items,
-      selectedYear,
-      selectedMonth,
-      monthRange.daysInMonth,
-    )
-  }, [transactions, selectedYear, selectedMonth, monthRange.daysInMonth])
+    return computeMonthlyMetrics(items, monthRange.dateFrom, monthRange.dateTo)
+  }, [transactions, monthRange.dateFrom, monthRange.dateTo])
 
   const recentExpenses: RecentExpenseItem[] = useMemo(() => {
     const expenses: RecentExpenseItem[] = []
@@ -162,25 +181,22 @@ export function DashboardRoute() {
 
   const handlePrevMonth = () => {
     if (selectedMonth === 0) {
-      setSelectedYear((y) => y - 1)
-      setSelectedMonth(11)
+      setManualPeriod({ year: selectedYear - 1, month: 11 })
     } else {
-      setSelectedMonth((m) => m - 1)
+      setManualPeriod({ year: selectedYear, month: selectedMonth - 1 })
     }
   }
 
   const handleNextMonth = () => {
     if (selectedMonth === 11) {
-      setSelectedYear((y) => y + 1)
-      setSelectedMonth(0)
+      setManualPeriod({ year: selectedYear + 1, month: 0 })
     } else {
-      setSelectedMonth((m) => m + 1)
+      setManualPeriod({ year: selectedYear, month: selectedMonth + 1 })
     }
   }
 
   const handleResetMonth = () => {
-    setSelectedYear(currentPeriod.year)
-    setSelectedMonth(currentPeriod.month)
+    setManualPeriod(null)
   }
 
   const handleRefreshDashboard = async () => {
@@ -195,6 +211,7 @@ export function DashboardRoute() {
         queryClient.invalidateQueries({ queryKey: ['recurring-expenses'] }),
         queryClient.invalidateQueries({ queryKey: ['installments'] }),
         queryClient.invalidateQueries({ queryKey: ['monthly-limit'] }),
+        queryClient.invalidateQueries({ queryKey: billingCyclesKeys.all }),
       ])
     } finally {
       setRefreshing(false)
@@ -295,6 +312,7 @@ export function DashboardRoute() {
                   ref={budgetsWidgetRef}
                   dateFrom={monthRange.dateFrom}
                   dateTo={monthRange.dateTo}
+                  month={monthRange.yearMonth}
                   currency={metrics.currency}
                 />
                 <EmptyState
@@ -343,6 +361,7 @@ export function DashboardRoute() {
                     ref={budgetsWidgetRef}
                     dateFrom={monthRange.dateFrom}
                     dateTo={monthRange.dateTo}
+                    month={monthRange.yearMonth}
                     currency={metrics.currency}
                   />
                 </div>

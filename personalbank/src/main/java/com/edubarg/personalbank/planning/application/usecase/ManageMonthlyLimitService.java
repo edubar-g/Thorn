@@ -23,8 +23,8 @@ public class ManageMonthlyLimitService implements ManageMonthlyLimitUseCase {
     private final PlanningBankingReadPort banking;
 
     @Override
-    public MonthlyLimitSummary get(LocalDate dateFrom, LocalDate dateTo) {
-        List<BudgetSummary> activeBudgets = budgets.list(dateFrom, dateTo);
+    public MonthlyLimitSummary get(LocalDate dateFrom, LocalDate dateTo, String month) {
+        List<BudgetSummary> activeBudgets = budgets.list(dateFrom, dateTo, month);
         BigDecimal totalSpent = banking.findExpenses(dateFrom, dateTo).stream()
                 .map(ExpenseSnapshot::amount)
                 .filter(Objects::nonNull)

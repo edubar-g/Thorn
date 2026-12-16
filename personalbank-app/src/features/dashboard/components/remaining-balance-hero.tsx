@@ -1,5 +1,6 @@
 import { useId, useMemo } from 'react'
 import { formatMoney } from '../../../utils/format'
+import { toIsoDate } from '../utils/billing-cycle.utils'
 import type { DailySeriesPoint } from '../utils/dashboard.utils'
 
 interface RemainingBalanceHeroProps {
@@ -36,9 +37,10 @@ function buildSmoothSparkline(
     }
   }
 
-  const today = new Date().getDate()
+  const todayIso = toIsoDate(new Date())
+  const elapsedCount = dailySeries.filter((point) => point.date <= todayIso).length
   const sliceEnd = isCurrentMonth
-    ? Math.min(dailySeries.length, Math.max(2, today))
+    ? Math.min(dailySeries.length, Math.max(2, elapsedCount))
     : dailySeries.length
   const pointsSlice = dailySeries.slice(0, sliceEnd)
 

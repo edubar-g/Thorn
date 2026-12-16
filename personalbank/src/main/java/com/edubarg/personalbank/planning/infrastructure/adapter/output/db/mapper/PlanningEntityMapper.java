@@ -1,10 +1,12 @@
 package com.edubarg.personalbank.planning.infrastructure.adapter.output.db.mapper;
 
+import com.edubarg.personalbank.planning.domain.model.BillingCycleStart;
 import com.edubarg.personalbank.planning.domain.model.Budget;
 import com.edubarg.personalbank.planning.domain.model.BudgetMonthlyOverride;
 import com.edubarg.personalbank.planning.domain.model.Goal;
 import com.edubarg.personalbank.planning.domain.model.Installment;
 import com.edubarg.personalbank.planning.domain.model.RecurringExpense;
+import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.entity.BillingCycleStartEntity;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.entity.BudgetEntity;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.entity.BudgetMonthlyLimitEntity;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.entity.GoalEntity;
@@ -49,4 +51,8 @@ public interface PlanningEntityMapper {
 
     @Mapping(target = "createdAt", source = "createdAt")
     InstallmentEntity installmentDomainToEntity(Installment domain, Instant createdAt);
+
+    BillingCycleStart billingCycleStartEntityToDomain(BillingCycleStartEntity entity);
+    List<BillingCycleStart> billingCycleStartEntityListToDomainList(List<BillingCycleStartEntity> entities);
+    BillingCycleStartEntity billingCycleStartDomainToEntity(BillingCycleStart domain);
 }

@@ -1,13 +1,16 @@
-import { Loader2, Tag } from 'lucide-react'
+import { CalendarClock, Loader2, Tag } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { BankLogo } from '../../../components/ui/bank-logo'
 import { Card } from '../../../components/ui/card'
 import { formatDayGroupHeader, formatSignedMoney } from '../../../utils/format'
 import { resolveBudgetIconOption } from '../../budgets/utils/budget-icons'
+import type { BillingCycleStart } from '../../dashboard/api/billing-cycles-api'
+import { formatShortYearMonth } from '../../dashboard/utils/billing-cycle.utils'
 import type { TransactionResponse } from '../types/transaction.types'
 import {
   formatTransactionStatus,
   getSignedAmount,
+  getTransactionDate,
   getTransactionKey,
   getTransactionSubtitle,
   getTransactionTitle,
@@ -25,11 +28,17 @@ interface TransactionListProps {
   transactions: TransactionResponse[]
   categories: TransactionCategoryOption[]
   assignments: Record<string, string>
+  billingCycles?: BillingCycleStart[]
   hasNextPage: boolean
   isFetchingNextPage: boolean
   onLoadMore: () => void
   onSelect: (tx: TransactionResponse) => void
   onAssignCategory: (txKey: string, budgetId: string | null) => void
+  onToggleCycleStart?: (
+    txKey: string,
+    startDate: string,
+    existingYearMonth: string | null,
+  ) => void
 }
 
 const statusClasses = {
@@ -42,11 +51,13 @@ export function TransactionList({
   transactions,
   categories,
   assignments,
+  billingCycles = [],
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
   onSelect,
   onAssignCategory,
+  onToggleCycleStart,
 }: TransactionListProps) {
   const [pickerTarget, setPickerTarget] = useState<{
     txKey: string
@@ -56,6 +67,10 @@ export function TransactionList({
   const categoryById = useMemo(
     () => new Map(categories.map((cat) => [cat.id, cat])),
     [categories],
+  )
+  const cycleByTxKey = useMemo(
+    () => new Map(billingCycles.map((cycle) => [cycle.transactionKey, cycle])),
+    [billingCycles],
   )
 
   const dayGroups = useMemo(
@@ -95,6 +110,8 @@ export function TransactionList({
                 const title = getTransactionTitle(tx)
                 const subtitle = getTransactionSubtitle(tx)
                 const txKey = getTransactionKey(tx)
+                const txDate = getTransactionDate(tx)
+                const matchedCycle = cycleByTxKey.get(txKey)
                 const accountLabel = tx.accountName || tx.bankName
                 const assignedId = assignments[txKey]
                 const assignedCategory = assignedId
@@ -170,6 +187,50 @@ export function TransactionList({
                               </button>
                             </>
                           )}
+                          {!isDebit &&
+                            !tx.internalTransfer &&
+                            signedAmount > 0 &&
+                            txDate &&
+                            onToggleCycleStart && (
+                              <>
+                                {metaText && (
+                                  <span
+                                    className="text-slate-400"
+                                    aria-hidden="true"
+                                  >
+                                    ·
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    onToggleCycleStart(
+                                      txKey,
+                                      txDate,
+                                      matchedCycle?.yearMonth ?? null,
+                                    )
+                                  }}
+                                  aria-label={
+                                    matchedCycle
+                                      ? `Inicio de ciclo ${formatShortYearMonth(matchedCycle.yearMonth)}. Pulsar para quitar`
+                                      : `Marcar ${title} como inicio de ciclo`
+                                  }
+                                  className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                                    matchedCycle
+                                      ? 'text-slate-900 font-semibold'
+                                      : 'text-slate-500 hover:text-slate-900'
+                                  }`}
+                                >
+                                  <CalendarClock className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">
+                                    {matchedCycle
+                                      ? `Ciclo ${formatShortYearMonth(matchedCycle.yearMonth)}`
+                                      : 'Inicio ciclo'}
+                                  </span>
+                                </button>
+                              </>
+                            )}
                           {tx.status?.toUpperCase() === 'PDNG' && (
                             <span
                               className={`inline-flex items-center rounded-full border px-1.5 py-0.25 text-[10px] font-medium ${statusClasses[status.tone]}`}

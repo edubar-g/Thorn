@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public interface ManageBudgetsUseCase {
-    List<BudgetSummary> list(LocalDate dateFrom, LocalDate dateTo);
+    List<BudgetSummary> list(LocalDate dateFrom, LocalDate dateTo, String month);
     Budget create(Budget budget, String month);
     Budget update(UUID id, Budget budget, String month);
     void delete(UUID id, String month);

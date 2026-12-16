@@ -8,6 +8,7 @@ import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.re
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.entity.MoneyEntity;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.entity.PersonalBankEntity;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.entity.TransactionEntity;
+import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.BillingCycleStartRepository;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.BudgetAssignmentRepository;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.BudgetMonthlyLimitRepository;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.BudgetRepository;
@@ -48,6 +49,7 @@ class PlanningApiTests {
     @Autowired private BudgetRepository budgets;
     @Autowired private BudgetMonthlyLimitRepository budgetMonthlyLimits;
     @Autowired private BudgetAssignmentRepository assignments;
+    @Autowired private BillingCycleStartRepository billingCycles;
     @Autowired private GoalRepository goals;
     @Autowired private InstallmentRepository installments;
     @Autowired private RecurringExpenseRepository recurringExpenses;
@@ -67,6 +69,7 @@ class PlanningApiTests {
     @BeforeEach
     void clean() {
         assignments.deleteAll();
+        billingCycles.deleteAll();
         budgetMonthlyLimits.deleteAll();
         budgets.deleteAll();
         goals.deleteAll();
@@ -316,6 +319,31 @@ class PlanningApiTests {
     }
 
     @Test
+    void billingCyclesCanBeMarkedListedAndRemoved() throws Exception {
+        mvc.perform(put("/api/billing-cycles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"transactionKey":"tx-nomina-nov","startDate":"2026-11-28"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.yearMonth").value("2026-12"))
+                .andExpect(jsonPath("$.startDate").value("2026-11-28"))
+                .andExpect(jsonPath("$.transactionKey").value("tx-nomina-nov"));
+
+        mvc.perform(get("/api/billing-cycles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].yearMonth").value("2026-12"));
+
+        mvc.perform(delete("/api/billing-cycles/2026-12"))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/billing-cycles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
     @WithAnonymousUser
     void planningEndpointsRequireAuthentication() throws Exception {
         mvc.perform(get("/api/budgets")).andExpect(status().isUnauthorized());
@@ -323,5 +351,6 @@ class PlanningApiTests {
         mvc.perform(get("/api/recurring-expenses")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/installments")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/monthly-limit")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/billing-cycles")).andExpect(status().isUnauthorized());
     }
 }

@@ -8,6 +8,11 @@ import {
   useAssignBudgetMutation,
 } from '../../features/budgets/api/budget-assignments-api'
 import { budgetsQueryOptions } from '../../features/budgets/api/budgets-api'
+import {
+  billingCyclesQueryOptions,
+  useDeleteBillingCycleMutation,
+  useMarkBillingCycleMutation,
+} from '../../features/dashboard/api/billing-cycles-api'
 import { transactionsInfiniteQueryOptions } from '../../features/transactions/api/transactions-api'
 import { TransactionDetailModal } from '../../features/transactions/components/transaction-detail-modal'
 import {
@@ -54,12 +59,19 @@ export function TransactionsRoute() {
   )
   const budgetsQuery = useQuery(budgetsQueryOptions())
   const assignmentsQuery = useQuery(budgetAssignmentsQueryOptions())
+  const billingCyclesQuery = useQuery(billingCyclesQueryOptions())
   const assignBudgetMutation = useAssignBudgetMutation()
+  const markBillingCycleMutation = useMarkBillingCycleMutation()
+  const deleteBillingCycleMutation = useDeleteBillingCycleMutation()
 
   const budgets = useMemo(() => budgetsQuery.data ?? [], [budgetsQuery.data])
   const assignments = useMemo(
     () => assignmentsQuery.data ?? {},
     [assignmentsQuery.data],
+  )
+  const billingCycles = useMemo(
+    () => billingCyclesQuery.data ?? [],
+    [billingCyclesQuery.data],
   )
 
   const accountOptions: AccountFilterOption[] = useMemo(
@@ -166,6 +178,7 @@ export function TransactionsRoute() {
           transactions={filteredTransactions}
           categories={budgets}
           assignments={assignments}
+          billingCycles={billingCycles}
           hasNextPage={Boolean(transactionsQuery.hasNextPage)}
           isFetchingNextPage={transactionsQuery.isFetchingNextPage}
           onLoadMore={() => void transactionsQuery.fetchNextPage()}
@@ -173,6 +186,16 @@ export function TransactionsRoute() {
           onAssignCategory={(txKey, budgetId) =>
             assignBudgetMutation.mutate({ txKey, budgetId })
           }
+          onToggleCycleStart={(txKey, startDate, existingYearMonth) => {
+            if (existingYearMonth) {
+              deleteBillingCycleMutation.mutate(existingYearMonth)
+            } else {
+              markBillingCycleMutation.mutate({
+                transactionKey: txKey,
+                startDate,
+              })
+            }
+          }}
         />
       )}
 

@@ -26,6 +26,7 @@ interface BudgetsWidgetProps {
   ref?: Ref<BudgetsWidgetHandle>
   dateFrom?: string
   dateTo?: string
+  month?: string
   currency?: string
 }
 
@@ -33,14 +34,17 @@ export function BudgetsWidget({
   ref,
   dateFrom,
   dateTo,
+  month: explicitMonth,
   currency = 'EUR',
 }: BudgetsWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingBudget, setEditingBudget] = useState<BudgetCategory | null>(null)
 
-  const month = dateFrom ? dateFrom.slice(0, 7) : undefined
-  const budgetsQuery = useQuery(budgetsQueryOptions(dateFrom, dateTo))
+  const month =
+    explicitMonth ??
+    (dateTo ? dateTo.slice(0, 7) : dateFrom ? dateFrom.slice(0, 7) : undefined)
+  const budgetsQuery = useQuery(budgetsQueryOptions(dateFrom, dateTo, month))
   const createMutation = useCreateBudgetMutation()
   const updateMutation = useUpdateBudgetMutation()
   const deleteMutation = useDeleteBudgetMutation()

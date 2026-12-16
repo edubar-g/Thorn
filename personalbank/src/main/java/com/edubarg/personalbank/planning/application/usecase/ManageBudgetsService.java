@@ -29,13 +29,13 @@ public class ManageBudgetsService implements ManageBudgetsUseCase {
     private final PlanningBankingReadPort banking;
 
     @Override
-    public List<BudgetSummary> list(LocalDate dateFrom, LocalDate dateTo) {
+    public List<BudgetSummary> list(LocalDate dateFrom, LocalDate dateTo, String rawMonth) {
         List<Budget> storedBudgets = budgets.findAll();
         if (storedBudgets.isEmpty()) {
             return List.of();
         }
 
-        String targetMonth = resolveTargetMonth(dateFrom, dateTo);
+        String targetMonth = resolveTargetMonth(dateFrom, dateTo, rawMonth);
         Map<UUID, List<BudgetMonthlyOverride>> overridesByBudget = groupOverrides(budgets.findAllMonthlyOverrides());
         Map<String, UUID> assignments = budgets.findAllAssignments();
         Map<UUID, BigDecimal> spentByBudget = new HashMap<>();
@@ -172,12 +172,16 @@ public class ManageBudgetsService implements ManageBudgetsUseCase {
         return new Budget(id, name, emoji, budget.limitAmount(), currency, createdMonth);
     }
 
-    private static String resolveTargetMonth(LocalDate dateFrom, LocalDate dateTo) {
-        if (Objects.nonNull(dateFrom)) {
-            return YearMonth.from(dateFrom).toString();
+    private static String resolveTargetMonth(LocalDate dateFrom, LocalDate dateTo, String rawMonth) {
+        String explicit = normalizeMonth(rawMonth);
+        if (Objects.nonNull(explicit)) {
+            return explicit;
         }
         if (Objects.nonNull(dateTo)) {
             return YearMonth.from(dateTo).toString();
+        }
+        if (Objects.nonNull(dateFrom)) {
+            return YearMonth.from(dateFrom).toString();
         }
         return null;
     }

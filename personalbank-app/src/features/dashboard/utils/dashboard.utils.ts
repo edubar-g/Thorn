@@ -38,18 +38,22 @@ export interface MonthlyMetrics {
 
 export function computeMonthlyMetrics(
   items: DashboardTransactionItem[],
-  year: number,
-  monthIndex: number,
-  daysInMonth: number,
+  dateFrom: string,
+  dateTo: string,
 ): MonthlyMetrics {
   const pad = (n: number) => String(n).padStart(2, '0')
-  const monthPrefix = `${year}-${pad(monthIndex + 1)}`
+  const [fromY, fromM, fromD] = dateFrom.split('-').map(Number)
+  const [toY, toM, toD] = dateTo.split('-').map(Number)
+  const startUtc = Date.UTC(fromY, fromM - 1, fromD)
+  const endUtc = Date.UTC(toY, toM - 1, toD)
+  const msPerDay = 24 * 60 * 60 * 1000
 
   const dailyMap = new Map<string, DailySeriesPoint>()
-  for (let day = 1; day <= daysInMonth; day += 1) {
-    const dayStr = pad(day)
-    const date = `${monthPrefix}-${dayStr}`
-    dailyMap.set(date, { day: String(day), date, expenses: 0, income: 0 })
+  for (let ts = startUtc; ts <= endUtc; ts += msPerDay) {
+    const d = new Date(ts)
+    const dayNum = d.getUTCDate()
+    const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(dayNum)}`
+    dailyMap.set(date, { day: String(dayNum), date, expenses: 0, income: 0 })
   }
 
   let totalExpenses = 0

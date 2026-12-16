@@ -5,11 +5,7 @@ import {
   type ExpandOrigin,
 } from '../../../components/ui/corner-expand-overlay'
 import { SkeletonRows } from '../../../components/ui/feedback'
-import {
-  formatMoney,
-  formatShortDay,
-  getMonthRange,
-} from '../../../utils/format'
+import { formatMoney, formatShortDay } from '../../../utils/format'
 import { budgetsQueryOptions } from '../../budgets/api/budgets-api'
 import { BudgetIcon } from '../../budgets/components/budget-icon'
 import { periodTransactionsQueryOptions } from '../../transactions/api/transactions-api'
@@ -18,6 +14,13 @@ import {
   getTransactionDate,
   getTransactionTitle,
 } from '../../transactions/utils/transaction.utils'
+import { billingCyclesQueryOptions } from '../api/billing-cycles-api'
+import {
+  countElapsedDaysInRange,
+  getCycleRange,
+  resolveCurrentCyclePeriod,
+  toIsoDate,
+} from '../utils/billing-cycle.utils'
 import { computeMonthlyMetrics } from '../utils/dashboard.utils'
 import { DailySpendingChart } from './daily-spending-chart'
 import { MonthSelector } from './month-selector'
@@ -52,10 +55,16 @@ function DailyActivityBody({
   origin,
   onClose,
 }: Omit<DailyActivityModalProps, 'open'>) {
-  const [currentPeriod] = useState(() => {
-    const now = new Date()
-    return { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() }
-  })
+  const [todayIso] = useState(() => toIsoDate(new Date()))
+  const billingCyclesQuery = useQuery(billingCyclesQueryOptions())
+  const billingCycles = useMemo(
+    () => billingCyclesQuery.data ?? [],
+    [billingCyclesQuery.data],
+  )
+  const currentPeriod = useMemo(
+    () => resolveCurrentCyclePeriod(billingCycles),
+    [billingCycles],
+  )
   const [selectedYear, setSelectedYear] = useState(
     initialYear ?? currentPeriod.year,
   )
@@ -64,8 +73,8 @@ function DailyActivityBody({
   )
 
   const monthRange = useMemo(
-    () => getMonthRange(selectedYear, selectedMonth),
-    [selectedYear, selectedMonth],
+    () => getCycleRange(selectedYear, selectedMonth, billingCycles),
+    [selectedYear, selectedMonth, billingCycles],
   )
   const prevPeriod = useMemo(() => {
     const year = selectedMonth === 0 ? selectedYear - 1 : selectedYear
@@ -73,10 +82,10 @@ function DailyActivityBody({
     return {
       year,
       month,
-      range: getMonthRange(year, month),
+      range: getCycleRange(year, month, billingCycles),
       shortName: SHORT_MONTH_NAMES[month],
     }
-  }, [selectedYear, selectedMonth])
+  }, [selectedYear, selectedMonth, billingCycles])
 
   const isCurrentMonth =
     selectedYear === currentPeriod.year && selectedMonth === currentPeriod.month
@@ -92,7 +101,11 @@ function DailyActivityBody({
     ),
   )
   const budgetsQuery = useQuery(
-    budgetsQueryOptions(monthRange.dateFrom, monthRange.dateTo),
+    budgetsQueryOptions(
+      monthRange.dateFrom,
+      monthRange.dateTo,
+      monthRange.yearMonth,
+    ),
   )
 
   const metrics = useMemo(() => {
@@ -104,18 +117,8 @@ function DailyActivityBody({
         signedAmount: getSignedAmount(tx),
         currency: tx.money?.currency || 'EUR',
       }))
-    return computeMonthlyMetrics(
-      items,
-      selectedYear,
-      selectedMonth,
-      monthRange.daysInMonth,
-    )
-  }, [
-    transactionsQuery.data,
-    selectedYear,
-    selectedMonth,
-    monthRange.daysInMonth,
-  ])
+    return computeMonthlyMetrics(items, monthRange.dateFrom, monthRange.dateTo)
+  }, [transactionsQuery.data, monthRange.dateFrom, monthRange.dateTo])
 
   const prevDailyAverage = useMemo(() => {
     const prevItems = prevTransactionsQuery.data ?? []
@@ -131,7 +134,7 @@ function DailyActivityBody({
   }, [prevTransactionsQuery.data, prevPeriod.range.daysInMonth])
 
   const elapsedDays = isCurrentMonth
-    ? Math.max(1, currentPeriod.day)
+    ? countElapsedDaysInRange(monthRange.dateFrom, monthRange.dateTo, todayIso)
     : monthRange.daysInMonth
   const dailyAverage = elapsedDays > 0 ? metrics.totalExpenses / elapsedDays : 0
   const deltaPct =

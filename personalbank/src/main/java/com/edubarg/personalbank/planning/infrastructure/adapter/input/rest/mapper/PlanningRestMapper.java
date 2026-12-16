@@ -1,5 +1,6 @@
 package com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.mapper;
 
+import com.edubarg.personalbank.planning.domain.model.BillingCycleStart;
 import com.edubarg.personalbank.planning.domain.model.Budget;
 import com.edubarg.personalbank.planning.domain.model.BudgetSummary;
 import com.edubarg.personalbank.planning.domain.model.Goal;
@@ -7,6 +8,7 @@ import com.edubarg.personalbank.planning.domain.model.GoalSummary;
 import com.edubarg.personalbank.planning.domain.model.Installment;
 import com.edubarg.personalbank.planning.domain.model.MonthlyLimitSummary;
 import com.edubarg.personalbank.planning.domain.model.RecurringExpense;
+import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.BillingCycleStartResponse;
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.BudgetRequest;
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.BudgetResponse;
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.GoalRequest;
@@ -59,4 +61,7 @@ public interface PlanningRestMapper {
     List<InstallmentResponse> installmentDomainListToResponseList(List<Installment> installments);
 
     MonthlyLimitResponse monthlyLimitSummaryToResponse(MonthlyLimitSummary summary);
+
+    BillingCycleStartResponse billingCycleStartToResponse(BillingCycleStart cycleStart);
+    List<BillingCycleStartResponse> billingCycleStartListToResponseList(List<BillingCycleStart> cycleStarts);
 }
