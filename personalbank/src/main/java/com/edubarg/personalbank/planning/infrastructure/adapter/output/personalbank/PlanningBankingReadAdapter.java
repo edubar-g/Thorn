@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -71,6 +72,33 @@ public class PlanningBankingReadAdapter implements PlanningBankingReadPort {
             query = query.nextPage(page.continuationKey());
         } while (StringUtils.hasText(page.continuationKey()));
         return expenses;
+    }
+
+    @Override
+    public Optional<BigDecimal> findIncomeAmount(String transactionKey, LocalDate date) {
+        if (!StringUtils.hasText(transactionKey) || Objects.isNull(date)) {
+            return Optional.empty();
+        }
+        String key = transactionKey.trim();
+        TransactionQuery query = new TransactionQuery(date, date, null, null, null);
+        TransactionPage page;
+        do {
+            page = getAllTransactions.transactions(query);
+            for (Transaction tx : page.transactions()) {
+                if (tx.internalTransfer()) {
+                    continue;
+                }
+                if (key.equals(transactionKey(tx))) {
+                    BigDecimal signedAmount = signedAmount(tx);
+                    if (signedAmount.compareTo(BigDecimal.ZERO) > 0) {
+                        return Optional.of(signedAmount);
+                    }
+                    return Optional.empty();
+                }
+            }
+            query = query.nextPage(page.continuationKey());
+        } while (StringUtils.hasText(page.continuationKey()));
+        return Optional.empty();
     }
 
     private Balance pickPrimaryBalance(List<Balance> balances) {

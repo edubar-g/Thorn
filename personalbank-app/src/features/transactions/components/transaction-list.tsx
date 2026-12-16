@@ -189,7 +189,7 @@ export function TransactionList({
                           )}
                           {!isDebit &&
                             !tx.internalTransfer &&
-                            signedAmount > 0 &&
+                            (signedAmount > 1500 || Boolean(matchedCycle)) &&
                             txDate &&
                             onToggleCycleStart && (
                               <>

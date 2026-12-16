@@ -1,6 +1,7 @@
 package com.edubarg.personalbank.personalbank;
 
 import com.edubarg.personalbank.enablebanking.application.port.output.BankAccountInformationPort;
+import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.InternalTransferMarkRepository;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.PersonalBankRepository;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.TransactionRepository;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.entity.MoneyEntity;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -26,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {"enable-banking.enabled=false", "personal-bank.transactions-page-size=2"})
@@ -39,6 +42,7 @@ class AllTransactionsApiTests {
     @Autowired private MockMvc mvc;
     @Autowired private PersonalBankRepository accounts;
     @Autowired private TransactionRepository transactions;
+    @Autowired private InternalTransferMarkRepository internalTransferMarks;
     @MockitoBean private BankAccountInformationPort provider;
     @TestBean(name = "authenticationSigningKeys", methodName = "generateKeys")
     private KeyPair signingKeys;
@@ -51,6 +55,7 @@ class AllTransactionsApiTests {
 
     @BeforeEach
     void clearDatabase() {
+        internalTransferMarks.deleteAll();
         transactions.deleteAll();
         accounts.deleteAll();
     }
@@ -173,21 +178,23 @@ class AllTransactionsApiTests {
     }
 
     @Test
-    void detectsInternalTransfersByIban() throws Exception {
-        accounts.saveAll(List.of(
-                PersonalBankEntity.builder().identificationHash("unicaja-hash").id(FIRST_ACCOUNT)
-                        .bankName("Unicaja").iban("ES11 2222 3333 4444").build(),
-                PersonalBankEntity.builder().identificationHash("revolut-hash").id(SECOND_ACCOUNT)
-                        .bankName("Revolut").iban("ES99 8888 7777 6666").build()));
+    void marksAndUnmarksInternalTransfersManually() throws Exception {
+        accounts.save(PersonalBankEntity.builder().identificationHash("unicaja-hash").id(FIRST_ACCOUNT)
+                .bankName("Unicaja").iban("ES11 2222 3333 4444").build());
         transactions.saveAll(List.of(
                 TransactionEntity.builder().accountIdentificationHash("unicaja-hash").entryReference("tx-trf-out")
                         .bookingDate(LocalDate.of(2026, 12, 10)).status("BOOK").creditDebitIndicator("DBIT")
                         .money(MoneyEntity.builder().amount(new BigDecimal("250.00")).currency("EUR").build())
-                        .creditorName("Revolut").creditorIban("ES99888877776666").build(),
+                        .creditorName("Revolut").build(),
                 TransactionEntity.builder().accountIdentificationHash("unicaja-hash").entryReference("tx-coffee")
                         .bookingDate(LocalDate.of(2026, 12, 9)).status("BOOK").creditDebitIndicator("DBIT")
                         .money(MoneyEntity.builder().amount(new BigDecimal("3.50")).currency("EUR").build())
                         .creditorName("Cafe").build()));
+
+        mvc.perform(put("/api/transactions/internal-transfers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"transactionKey\":\"tx-trf-out\",\"internalTransfer\":true}"))
+                .andExpect(status().isNoContent());
 
         mvc.perform(get("/api/transactions"))
                 .andExpect(status().isOk())
@@ -195,6 +202,15 @@ class AllTransactionsApiTests {
                 .andExpect(jsonPath("$.transactions[0].internalTransfer").value(true))
                 .andExpect(jsonPath("$.transactions[1].entryReference").value("tx-coffee"))
                 .andExpect(jsonPath("$.transactions[1].internalTransfer").value(false));
+
+        mvc.perform(put("/api/transactions/internal-transfers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"transactionKey\":\"tx-trf-out\",\"internalTransfer\":false}"))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/transactions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transactions[0].internalTransfer").value(false));
     }
 
     @Test

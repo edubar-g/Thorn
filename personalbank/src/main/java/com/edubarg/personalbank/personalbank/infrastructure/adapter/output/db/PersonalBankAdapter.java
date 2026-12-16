@@ -2,11 +2,13 @@ package com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db;
 
 import com.edubarg.personalbank.personalbank.application.port.output.PersonalBankPort;
 import com.edubarg.personalbank.personalbank.domain.model.*;
-import com.edubarg.personalbank.personalbank.domain.service.InternalTransferDetector;
+import com.edubarg.personalbank.personalbank.domain.service.TransactionTextSanitizer;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.mapper.PersonalBankEntityMapper;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.*;
+import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.entity.InternalTransferMarkEntity;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.entity.PersonalBankEntity;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.output.db.repository.entity.TransactionEntity;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -29,6 +31,7 @@ public class PersonalBankAdapter implements PersonalBankPort {
     private final BalanceRepository balanceRepository;
     private final TransactionRepository transactionRepository;
     private final AccountSyncQuotaRepository syncQuotaRepository;
+    private final InternalTransferMarkRepository internalTransferMarkRepository;
     private final PersonalBankEntityMapper mapper;
     @Value("${personal-bank.transactions-page-size}")
     private int transactionsPageSize;
@@ -105,13 +108,13 @@ public class PersonalBankAdapter implements PersonalBankPort {
                 query.dateFrom(), query.dateTo(), query.status(), PageRequest.of(pageNumber, transactionsPageSize));
         String nextPage = page.hasNext() ? Integer.toString(pageNumber + 1) : null;
         String accountName = StringUtils.hasText(account.displayName()) ? account.displayName() : account.bankName();
-        Set<String> ownedIbans = findOwnedIbans();
+        Set<String> markedKeys = findMarkedInternalTransferKeys();
         List<Transaction> items = page.getContent().stream()
-                .map(entity -> {
-                    boolean internalTransfer = InternalTransferDetector.isInternalTransferByIban(
-                            account.iban(), entity.getCreditorIban(), entity.getDebtorIban(), ownedIbans);
-                    return mapper.transactionEntityToDomain(entity, accountName, account.bankName(), internalTransfer);
-                })
+                .map(entity -> mapper.transactionEntityToDomain(
+                        entity,
+                        accountName,
+                        account.bankName(),
+                        markedKeys.contains(resolveTransactionKey(entity))))
                 .toList();
         return new TransactionPage(items, nextPage);
     }
@@ -126,7 +129,7 @@ public class PersonalBankAdapter implements PersonalBankPort {
         List<PersonalBankEntity> allAccounts = personalBankRepository.findAll();
         Map<String, PersonalBankEntity> accountsByHash = allAccounts.stream()
                 .collect(Collectors.toMap(PersonalBankEntity::getIdentificationHash, entity -> entity));
-        Set<String> ownedIbans = extractOwnedIbans(allAccounts);
+        Set<String> markedKeys = findMarkedInternalTransferKeys();
         List<Transaction> items = page.getContent().stream()
                 .map(entity -> {
                     PersonalBankEntity account = accountsByHash.get(entity.getAccountIdentificationHash());
@@ -134,24 +137,58 @@ public class PersonalBankAdapter implements PersonalBankPort {
                     String accountName = account != null && StringUtils.hasText(account.getDisplayName())
                             ? account.getDisplayName()
                             : bankName;
-                    String accountIban = account != null ? account.getIban() : null;
-                    boolean internalTransfer = InternalTransferDetector.isInternalTransferByIban(
-                            accountIban, entity.getCreditorIban(), entity.getDebtorIban(), ownedIbans);
+                    boolean internalTransfer = markedKeys.contains(resolveTransactionKey(entity));
                     return mapper.transactionEntityToDomain(entity, accountName, bankName, internalTransfer);
                 })
                 .toList();
         return new TransactionPage(items, nextPage);
     }
 
-    private Set<String> findOwnedIbans() {
-        return extractOwnedIbans(personalBankRepository.findAll());
+    @Override
+    @Transactional
+    public void markInternalTransfer(String transactionKey) {
+        internalTransferMarkRepository.save(InternalTransferMarkEntity.builder()
+                .transactionKey(transactionKey)
+                .build());
     }
 
-    private static Set<String> extractOwnedIbans(List<PersonalBankEntity> accounts) {
-        return accounts.stream()
-                .map(PersonalBankEntity::getIban)
-                .map(InternalTransferDetector::normalizeIban)
-                .filter(Objects::nonNull)
+    @Override
+    @Transactional
+    public void unmarkInternalTransfer(String transactionKey) {
+        internalTransferMarkRepository.deleteById(transactionKey);
+    }
+
+    private Set<String> findMarkedInternalTransferKeys() {
+        return internalTransferMarkRepository.findAll().stream()
+                .map(InternalTransferMarkEntity::getTransactionKey)
                 .collect(Collectors.toSet());
+    }
+
+    private static String resolveTransactionKey(TransactionEntity entity) {
+        if (StringUtils.hasText(entity.getEntryReference())) {
+            return entity.getEntryReference().trim();
+        }
+        LocalDate date = Objects.nonNull(entity.getBookingDate())
+                ? entity.getBookingDate()
+                : Objects.nonNull(entity.getTransactionDate()) ? entity.getTransactionDate() : entity.getValueDate();
+        String sanitizedCreditor = TransactionTextSanitizer.sanitizeText(entity.getCreditorName());
+        List<String> sanitizedRemittance = TransactionTextSanitizer.sanitizeLines(entity.getRemittanceInformation());
+        String title = StringUtils.hasText(sanitizedCreditor)
+                ? sanitizedCreditor
+                : Objects.nonNull(sanitizedRemittance)
+                        ? sanitizedRemittance.stream().filter(StringUtils::hasText).findFirst().orElse("Movimiento bancario")
+                        : "Movimiento bancario";
+        String amount = Objects.nonNull(entity.getMoney()) && Objects.nonNull(entity.getMoney().getAmount())
+                ? entity.getMoney().getAmount().stripTrailingZeros().toPlainString()
+                : "0";
+        String currency = Objects.nonNull(entity.getMoney()) && StringUtils.hasText(entity.getMoney().getCurrency())
+                ? entity.getMoney().getCurrency()
+                : "";
+        String indicator = Objects.nonNull(entity.getCreditDebitIndicator()) ? entity.getCreditDebitIndicator() : "";
+        String balanceAfter = Objects.nonNull(entity.getBalanceAfterTransaction())
+                && Objects.nonNull(entity.getBalanceAfterTransaction().getAmount())
+                ? entity.getBalanceAfterTransaction().getAmount().stripTrailingZeros().toPlainString()
+                : "";
+        return String.join("|", Objects.nonNull(date) ? date.toString() : "", title, amount, currency, indicator, balanceAfter);
     }
 }

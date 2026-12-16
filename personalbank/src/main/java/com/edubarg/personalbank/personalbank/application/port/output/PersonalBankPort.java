@@ -16,4 +16,6 @@ public interface PersonalBankPort {
     void saveSyncQuota(String identificationHash, AccountSyncQuota quota);
     TransactionPage findTransactions(UUID accountId, TransactionQuery query);
     TransactionPage findAllTransactions(TransactionQuery query);
+    void markInternalTransfer(String transactionKey);
+    void unmarkInternalTransfer(String transactionKey);
 }

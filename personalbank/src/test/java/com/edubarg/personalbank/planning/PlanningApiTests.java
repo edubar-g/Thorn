@@ -320,6 +320,25 @@ class PlanningApiTests {
 
     @Test
     void billingCyclesCanBeMarkedListedAndRemoved() throws Exception {
+        accounts.save(PersonalBankEntity.builder().identificationHash("acc-cycle").id(SAVINGS_ACCOUNT_ID)
+                .bankName("ING").iban("ES7614650100951729141147").currency("EUR").build());
+        transactions.saveAll(List.of(
+                TransactionEntity.builder().accountIdentificationHash("acc-cycle").entryReference("tx-nomina-nov")
+                        .bookingDate(LocalDate.parse("2026-11-28")).status("BOOK").creditDebitIndicator("CRDT")
+                        .money(MoneyEntity.builder().amount(new BigDecimal("1850.00")).currency("EUR").build())
+                        .creditorName("Empresa").build(),
+                TransactionEntity.builder().accountIdentificationHash("acc-cycle").entryReference("tx-bizum-small")
+                        .bookingDate(LocalDate.parse("2026-11-28")).status("BOOK").creditDebitIndicator("CRDT")
+                        .money(MoneyEntity.builder().amount(new BigDecimal("1500.00")).currency("EUR").build())
+                        .creditorName("Bizum").build()));
+
+        mvc.perform(put("/api/billing-cycles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"transactionKey":"tx-bizum-small","startDate":"2026-11-28"}
+                                """))
+                .andExpect(status().isBadRequest());
+
         mvc.perform(put("/api/billing-cycles")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

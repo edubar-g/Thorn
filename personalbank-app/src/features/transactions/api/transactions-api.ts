@@ -1,4 +1,9 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { apiRequest } from '../../../lib/api-client'
 import type {
   TransactionFilters,
@@ -81,5 +86,25 @@ export function periodTransactionsQueryOptions(
   return queryOptions({
     queryKey: transactionsKeys.period(dateFrom, dateTo, accountId),
     queryFn: () => fetchAllTransactionsForPeriod(dateFrom, dateTo, accountId),
+  })
+}
+
+export function useSetInternalTransferMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (params: {
+      transactionKey: string
+      internalTransfer: boolean
+    }) =>
+      apiRequest<void>('/api/transactions/internal-transfers', {
+        method: 'PUT',
+        body: JSON.stringify(params),
+      }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: transactionsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ['budgets'] }),
+        queryClient.invalidateQueries({ queryKey: ['monthly-limit'] }),
+      ]),
   })
 }

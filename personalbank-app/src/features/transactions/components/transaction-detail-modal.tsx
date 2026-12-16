@@ -8,16 +8,21 @@ import type { TransactionResponse } from '../types/transaction.types'
 import {
   formatTransactionStatus,
   getSignedAmount,
+  getTransactionKey,
   getTransactionTitle,
 } from '../utils/transaction.utils'
 
 interface TransactionDetailModalProps {
   transaction: TransactionResponse | null
+  isUpdatingTransfer?: boolean
+  onToggleInternalTransfer?: (txKey: string, nextValue: boolean) => void
   onClose: () => void
 }
 
 export function TransactionDetailModal({
   transaction,
+  isUpdatingTransfer = false,
+  onToggleInternalTransfer,
   onClose,
 }: TransactionDetailModalProps) {
   useBackHandler(Boolean(transaction), onClose)
@@ -27,6 +32,8 @@ export function TransactionDetailModal({
 
   const signedAmount = getSignedAmount(transaction)
   const isDebit = signedAmount < 0
+  const isTransfer = Boolean(transaction.internalTransfer)
+  const txKey = getTransactionKey(transaction)
   const status = formatTransactionStatus(transaction.status)
 
   return createPortal(
@@ -152,6 +159,25 @@ export function TransactionDetailModal({
                 </div>
               </div>
             )}
+
+          {onToggleInternalTransfer && (
+            <div className="pt-4 border-t border-slate-200">
+              <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
+                <span className="text-xs font-medium text-slate-600">
+                  Movimiento entre mis cuentas
+                </span>
+                <input
+                  type="checkbox"
+                  checked={isTransfer}
+                  disabled={isUpdatingTransfer}
+                  onChange={(e) =>
+                    onToggleInternalTransfer(txKey, e.target.checked)
+                  }
+                  className="h-4 w-4 rounded border-slate-300 accent-slate-900 cursor-pointer disabled:opacity-50"
+                />
+              </label>
+            </div>
+          )}
         </div>
       </div>
     </div>,

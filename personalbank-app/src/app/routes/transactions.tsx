@@ -13,7 +13,10 @@ import {
   useDeleteBillingCycleMutation,
   useMarkBillingCycleMutation,
 } from '../../features/dashboard/api/billing-cycles-api'
-import { transactionsInfiniteQueryOptions } from '../../features/transactions/api/transactions-api'
+import {
+  transactionsInfiniteQueryOptions,
+  useSetInternalTransferMutation,
+} from '../../features/transactions/api/transactions-api'
 import { TransactionDetailModal } from '../../features/transactions/components/transaction-detail-modal'
 import {
   TransactionFiltersBar,
@@ -63,6 +66,7 @@ export function TransactionsRoute() {
   const assignBudgetMutation = useAssignBudgetMutation()
   const markBillingCycleMutation = useMarkBillingCycleMutation()
   const deleteBillingCycleMutation = useDeleteBillingCycleMutation()
+  const setInternalTransferMutation = useSetInternalTransferMutation()
 
   const budgets = useMemo(() => budgetsQuery.data ?? [], [budgetsQuery.data])
   const assignments = useMemo(
@@ -201,6 +205,16 @@ export function TransactionsRoute() {
 
       <TransactionDetailModal
         transaction={selectedTransaction}
+        isUpdatingTransfer={setInternalTransferMutation.isPending}
+        onToggleInternalTransfer={(txKey, nextValue) => {
+          setSelectedTransaction((current) =>
+            current ? { ...current, internalTransfer: nextValue } : null,
+          )
+          setInternalTransferMutation.mutate({
+            transactionKey: txKey,
+            internalTransfer: nextValue,
+          })
+        }}
         onClose={() => setSelectedTransaction(null)}
       />
     </div>

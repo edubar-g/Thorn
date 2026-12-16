@@ -6,6 +6,7 @@ import com.edubarg.personalbank.personalbank.application.port.input.StartConnect
 import com.edubarg.personalbank.personalbank.application.port.input.ConnectAccountsUseCase;
 import com.edubarg.personalbank.personalbank.application.port.input.GetAccountsUseCase;
 import com.edubarg.personalbank.personalbank.application.port.input.GetAccountTransactionsUseCase;
+import com.edubarg.personalbank.personalbank.application.port.input.MarkInternalTransferUseCase;
 import com.edubarg.personalbank.personalbank.application.port.input.UpdateAccountDisplayNameUseCase;
 import com.edubarg.personalbank.personalbank.domain.model.*;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.input.rest.dto.AccountDisplayNameRequest;
@@ -14,6 +15,7 @@ import com.edubarg.personalbank.personalbank.infrastructure.adapter.input.rest.d
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.input.rest.dto.ConnectionAuthorizationRequest;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.input.rest.dto.ConnectionAuthorizationResponse;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.input.rest.dto.ConnectionResponse;
+import com.edubarg.personalbank.personalbank.infrastructure.adapter.input.rest.dto.InternalTransferRequest;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.input.rest.dto.TransactionPageResponse;
 import com.edubarg.personalbank.personalbank.infrastructure.adapter.input.rest.mapper.PersonalBankRestMapper;
 import java.time.LocalDate;
@@ -36,6 +38,7 @@ public class PersonalBankController {
     private final PersonalBankRestMapper mapper;
     private final SyncAccountDataUseCase syncAccountData;
     private final UpdateAccountDisplayNameUseCase updateAccountDisplayName;
+    private final MarkInternalTransferUseCase markInternalTransfer;
 
     @PostMapping("/connections/authorization")
     public ConnectionAuthorizationResponse startAuthorization(@RequestBody ConnectionAuthorizationRequest request) {
@@ -87,5 +90,11 @@ public class PersonalBankController {
             @RequestParam(required = false) String status) {
         TransactionQuery query = new TransactionQuery(dateFrom, dateTo, continuationKey, status, null);
         return mapper.transactionPageDomainToResponse(getAllTransactions.transactions(query));
+    }
+
+    @PutMapping("/transactions/internal-transfers")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setInternalTransfer(@RequestBody InternalTransferRequest request) {
+        markInternalTransfer.setInternalTransfer(request.transactionKey(), request.internalTransfer());
     }
 }
