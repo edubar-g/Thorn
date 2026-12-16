@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: ${APPLICATION_NAME}
+  profiles:
+    default: local
+    group:
+      test:
+        - local
+  datasource:
+    url: ${DATABASE_URL}
+    driver-class-name: ${DATABASE_DRIVER}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO}
+    open-in-view: ${JPA_OPEN_IN_VIEW}
+
+server:
+  port: ${SERVER_PORT}
+
+enable-banking:
+  enabled: ${ENABLE_BANKING_ENABLED}
+  base-url: ${ENABLE_BANKING_BASE_URL}
+  application-id: ${ENABLE_BANKING_APPLICATION_ID}
+  token-ttl: ${ENABLE_BANKING_TOKEN_TTL}
+  connect-timeout: ${ENABLE_BANKING_CONNECT_TIMEOUT}
+  request-timeout: ${ENABLE_BANKING_REQUEST_TIMEOUT}
+  endpoints:
+    banks: ${ENABLE_BANKING_BANKS_PATH}
+    application: ${ENABLE_BANKING_APPLICATION_PATH}
+    authorization: ${ENABLE_BANKING_AUTHORIZATION_PATH}
+    sessions: ${ENABLE_BANKING_SESSIONS_PATH}
+    session: ${ENABLE_BANKING_SESSION_PATH}
+    account-details: ${ENABLE_BANKING_ACCOUNT_DETAILS_PATH}
+    balances: ${ENABLE_BANKING_BALANCES_PATH}
+    transactions: ${ENABLE_BANKING_TRANSACTIONS_PATH}
+    transaction-details: ${ENABLE_BANKING_TRANSACTION_DETAILS_PATH}
+
+personal-bank:
+  transactions-page-size: ${TRANSACTIONS_PAGE_SIZE}
+
+authentication:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  jwt:
+    issuer: ${AUTH_JWT_ISSUER}
+    audience: ${AUTH_JWT_AUDIENCE}
+    token-ttl: ${AUTH_JWT_TOKEN_TTL}
+  argon2:
+    salt-length: ${AUTH_ARGON2_SALT_LENGTH}
+    hash-length: ${AUTH_ARGON2_HASH_LENGTH}
+    parallelism: ${AUTH_ARGON2_PARALLELISM}
+    memory-kib: ${AUTH_ARGON2_MEMORY_KIB}
+    iterations: ${AUTH_ARGON2_ITERATIONS}

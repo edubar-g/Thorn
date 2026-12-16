@@ -1,0 +1,50 @@
+# Defaults without secrets. Import here so that mounts override these defaults.
+spring:
+  config:
+    import:
+      - optional:configtree:/etc/thorn/config/
+      - optional:file:/run/secrets/thorn/config/secretsthorn.properties
+
+APPLICATION_NAME: thorn
+SERVER_PORT: 8080
+
+# Base de datos PostgreSQL.
+DATABASE_URL: jdbc:postgresql://localhost:5432/thorn
+DATABASE_DRIVER: org.postgresql.Driver
+DATABASE_USERNAME: thorn
+JPA_DDL_AUTO: update
+JPA_OPEN_IN_VIEW: false
+
+# Origenes CORS permitidos (separados por comas). En despliegue usa el ConfigMap.
+CORS_ALLOWED_ORIGINS: "https://localhost,http://localhost,capacitor://localhost,https://localhost:5173,http://localhost:5173"
+
+# Enable Banking (application ID and private key supplied by mounted Secrets).
+ENABLE_BANKING_ENABLED: true
+ENABLE_BANKING_BASE_URL: https://api.enablebanking.com
+ENABLE_BANKING_TOKEN_TTL: 1h
+ENABLE_BANKING_CONNECT_TIMEOUT: 10s
+ENABLE_BANKING_REQUEST_TIMEOUT: 60s
+
+# Rutas relativas a ENABLE_BANKING_BASE_URL.
+ENABLE_BANKING_BANKS_PATH: "/aspsps"
+ENABLE_BANKING_APPLICATION_PATH: "/application"
+ENABLE_BANKING_AUTHORIZATION_PATH: "/auth"
+ENABLE_BANKING_SESSIONS_PATH: "/sessions"
+ENABLE_BANKING_SESSION_PATH: "/sessions/{id}"
+ENABLE_BANKING_ACCOUNT_DETAILS_PATH: "/accounts/{id}/details"
+ENABLE_BANKING_BALANCES_PATH: "/accounts/{id}/balances"
+ENABLE_BANKING_TRANSACTIONS_PATH: "/accounts/{id}/transactions"
+ENABLE_BANKING_TRANSACTION_DETAILS_PATH: "/accounts/{id}/transactions/{transaction}"
+
+# Tamano de las paginas de movimientos leidas desde la base de datos.
+TRANSACTIONS_PAGE_SIZE: 100
+
+# Autenticacion propia (claves RSA independientes de Enable Banking, guardadas fuera del repositorio).
+AUTH_JWT_ISSUER: https://thorn.local
+AUTH_JWT_AUDIENCE: thorn-mobile
+AUTH_JWT_TOKEN_TTL: 1h
+AUTH_ARGON2_SALT_LENGTH: 16
+AUTH_ARGON2_HASH_LENGTH: 32
+AUTH_ARGON2_PARALLELISM: 1
+AUTH_ARGON2_MEMORY_KIB: 19456
+AUTH_ARGON2_ITERATIONS: 2

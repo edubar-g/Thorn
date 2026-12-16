@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: ${TEST_DATABASE_URL:jdbc:postgresql://localhost:5432/thorn_test}
+    driver-class-name: org.postgresql.Driver
+    username: ${TEST_DATABASE_USERNAME:thorn}
+    password: ${TEST_DATABASE_PASSWORD:thorn}
+  jpa:
+    hibernate:
+      ddl-auto: create-drop

@@ -1,0 +1,16 @@
+export interface LoginRequest {
+  username: string
+  password: string
+}
+
+export interface LoginResponse {
+  accessToken: string
+  tokenType: string
+  expiresAt: string
+}
+
+export interface AuthSession {
+  username: string
+  accessToken: string
+  expiresAt: string
+}
