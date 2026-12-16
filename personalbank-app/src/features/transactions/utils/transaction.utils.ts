@@ -45,11 +45,11 @@ export function getSignedAmount(tx: TransactionResponse): number {
 }
 
 export function isExpense(tx: TransactionResponse): boolean {
-  return getSignedAmount(tx) < 0
+  return !tx.internalTransfer && getSignedAmount(tx) < 0
 }
 
 export function isIncome(tx: TransactionResponse): boolean {
-  return getSignedAmount(tx) > 0
+  return !tx.internalTransfer && getSignedAmount(tx) > 0
 }
 
 export function formatTransactionStatus(status?: string | null): {
@@ -94,7 +94,7 @@ export function groupTransactionsByDay(
   for (const tx of transactions) {
     const rawDate = getTransactionDate(tx)
     const dayKey = rawDate.length >= 10 ? rawDate.slice(0, 10) : 'unknown'
-    const signed = getSignedAmount(tx)
+    const signed = tx.internalTransfer ? 0 : getSignedAmount(tx)
     const currency = tx.money?.currency || 'EUR'
 
     const existing = groups.get(dayKey)

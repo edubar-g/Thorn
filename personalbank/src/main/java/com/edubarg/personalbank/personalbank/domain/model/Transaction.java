@@ -22,6 +22,7 @@ public record Transaction(
         Money balanceAfterTransaction,
         String note,
         String accountName,
-        String bankName
+        String bankName,
+        boolean internalTransfer
 ) {
 }

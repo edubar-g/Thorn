@@ -23,7 +23,7 @@ public interface PersonalBankEntityMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "accountIdentificationHash", source = "identificationHash")
     TransactionEntity transactionDomainToEntity(Transaction transaction, String identificationHash);
-    Transaction transactionEntityToDomain(TransactionEntity entity, String accountName, String bankName);
+    Transaction transactionEntityToDomain(TransactionEntity entity, String accountName, String bankName, boolean internalTransfer);
     MoneyEntity moneyDomainToEntity(Money money);
     Money moneyEntityToDomain(MoneyEntity entity);
 

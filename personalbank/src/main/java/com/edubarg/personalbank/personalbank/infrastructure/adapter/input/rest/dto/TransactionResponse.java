@@ -16,6 +16,7 @@ public record TransactionResponse(
         List<String> remittanceInformation,
         MoneyResponse balanceAfterTransaction,
         String accountName,
-        String bankName
+        String bankName,
+        boolean internalTransfer
 ) {
 }

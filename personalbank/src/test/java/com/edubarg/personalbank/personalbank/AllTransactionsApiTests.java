@@ -61,7 +61,7 @@ class AllTransactionsApiTests {
         mvc.perform(get("/api/transactions"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.transactions.length()").value(2))
-                .andExpect(jsonPath("$.transactions[0].length()").value(12))
+                .andExpect(jsonPath("$.transactions[0].length()").value(13))
                 .andExpect(jsonPath("$.transactions[0].entryReference").value("newest"))
                 .andExpect(jsonPath("$.transactions[0].accountName").value("First Custom"))
                 .andExpect(jsonPath("$.transactions[0].bankName").value("First Bank"))
@@ -106,7 +106,7 @@ class AllTransactionsApiTests {
         mvc.perform(get("/api/accounts/{id}/transactions", SECOND_ACCOUNT))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.transactions.length()").value(2))
                 .andExpect(jsonPath("$.transactions[0].entryReference").value("second"))
-                .andExpect(jsonPath("$.transactions[0].length()").value(12))
+                .andExpect(jsonPath("$.transactions[0].length()").value(13))
                 .andExpect(jsonPath("$.transactions[0].accountName").value("Second Bank"))
                 .andExpect(jsonPath("$.transactions[0].bankName").value("Second Bank"))
                 .andExpect(jsonPath("$.transactions[0].money.amount").value(123.45))
@@ -170,6 +170,31 @@ class AllTransactionsApiTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.transactions[0].creditorName").value("DRUNI MP"))
                 .andExpect(jsonPath("$.transactions[0].remittanceInformation[0]").value("DRUNI MP"));
+    }
+
+    @Test
+    void detectsInternalTransfersByIban() throws Exception {
+        accounts.saveAll(List.of(
+                PersonalBankEntity.builder().identificationHash("unicaja-hash").id(FIRST_ACCOUNT)
+                        .bankName("Unicaja").iban("ES11 2222 3333 4444").build(),
+                PersonalBankEntity.builder().identificationHash("revolut-hash").id(SECOND_ACCOUNT)
+                        .bankName("Revolut").iban("ES99 8888 7777 6666").build()));
+        transactions.saveAll(List.of(
+                TransactionEntity.builder().accountIdentificationHash("unicaja-hash").entryReference("tx-trf-out")
+                        .bookingDate(LocalDate.of(2026, 12, 10)).status("BOOK").creditDebitIndicator("DBIT")
+                        .money(MoneyEntity.builder().amount(new BigDecimal("250.00")).currency("EUR").build())
+                        .creditorName("Revolut").creditorIban("ES99888877776666").build(),
+                TransactionEntity.builder().accountIdentificationHash("unicaja-hash").entryReference("tx-coffee")
+                        .bookingDate(LocalDate.of(2026, 12, 9)).status("BOOK").creditDebitIndicator("DBIT")
+                        .money(MoneyEntity.builder().amount(new BigDecimal("3.50")).currency("EUR").build())
+                        .creditorName("Cafe").build()));
+
+        mvc.perform(get("/api/transactions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transactions[0].entryReference").value("tx-trf-out"))
+                .andExpect(jsonPath("$.transactions[0].internalTransfer").value(true))
+                .andExpect(jsonPath("$.transactions[1].entryReference").value("tx-coffee"))
+                .andExpect(jsonPath("$.transactions[1].internalTransfer").value(false));
     }
 
     @Test

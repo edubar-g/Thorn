@@ -60,6 +60,9 @@ public class PlanningBankingReadAdapter implements PlanningBankingReadPort {
         do {
             page = getAllTransactions.transactions(query);
             for (Transaction tx : page.transactions()) {
+                if (tx.internalTransfer()) {
+                    continue;
+                }
                 BigDecimal signedAmount = signedAmount(tx);
                 if (signedAmount.compareTo(BigDecimal.ZERO) < 0) {
                     expenses.add(new ExpenseSnapshot(transactionKey(tx), signedAmount.abs()));

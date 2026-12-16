@@ -53,7 +53,8 @@ public final class TransactionTextSanitizer {
                 tx.balanceAfterTransaction(),
                 sanitizeText(tx.note()),
                 tx.accountName(),
-                tx.bankName());
+                tx.bankName(),
+                tx.internalTransfer());
     }
 
     public static TransactionPage sanitize(TransactionPage page) {

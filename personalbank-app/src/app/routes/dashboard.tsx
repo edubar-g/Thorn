@@ -120,12 +120,14 @@ export function DashboardRoute() {
   )
 
   const metrics = useMemo(() => {
-    const items = transactions.map((tx) => ({
-      date: getTransactionDate(tx),
-      title: getTransactionTitle(tx),
-      signedAmount: getSignedAmount(tx),
-      currency: tx.money?.currency || 'EUR',
-    }))
+    const items = transactions
+      .filter((tx) => !tx.internalTransfer)
+      .map((tx) => ({
+        date: getTransactionDate(tx),
+        title: getTransactionTitle(tx),
+        signedAmount: getSignedAmount(tx),
+        currency: tx.money?.currency || 'EUR',
+      }))
     return computeMonthlyMetrics(
       items,
       selectedYear,
@@ -137,6 +139,7 @@ export function DashboardRoute() {
   const recentExpenses: RecentExpenseItem[] = useMemo(() => {
     const expenses: RecentExpenseItem[] = []
     for (const tx of transactions) {
+      if (tx.internalTransfer) continue
       const signedAmount = getSignedAmount(tx)
       if (signedAmount >= 0) continue
       expenses.push({

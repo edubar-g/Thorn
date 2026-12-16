@@ -96,12 +96,14 @@ function DailyActivityBody({
   )
 
   const metrics = useMemo(() => {
-    const items = (transactionsQuery.data ?? []).map((tx) => ({
-      date: getTransactionDate(tx),
-      title: getTransactionTitle(tx),
-      signedAmount: getSignedAmount(tx),
-      currency: tx.money?.currency || 'EUR',
-    }))
+    const items = (transactionsQuery.data ?? [])
+      .filter((tx) => !tx.internalTransfer)
+      .map((tx) => ({
+        date: getTransactionDate(tx),
+        title: getTransactionTitle(tx),
+        signedAmount: getSignedAmount(tx),
+        currency: tx.money?.currency || 'EUR',
+      }))
     return computeMonthlyMetrics(
       items,
       selectedYear,
@@ -119,6 +121,7 @@ function DailyActivityBody({
     const prevItems = prevTransactionsQuery.data ?? []
     let prevExpenses = 0
     for (const tx of prevItems) {
+      if (tx.internalTransfer) continue
       const signed = getSignedAmount(tx)
       if (signed < 0) prevExpenses += Math.abs(signed)
     }

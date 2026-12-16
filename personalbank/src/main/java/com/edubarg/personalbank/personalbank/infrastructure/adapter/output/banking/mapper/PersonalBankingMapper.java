@@ -25,6 +25,7 @@ public interface PersonalBankingMapper {
     List<Balance> bankBalanceDomainListToBalanceDomainList(List<BankBalance> source);
     @Mapping(target = "accountName", ignore = true)
     @Mapping(target = "bankName", ignore = true)
+    @Mapping(target = "internalTransfer", constant = "false")
     Transaction bankTransactionDomainToTransactionDomain(BankTransaction source);
     TransactionPage bankTransactionPageDomainToTransactionPageDomain(BankTransactionPage source);
     Money enableBankingMoneyDomainToPersonalBankMoneyDomain(com.edubarg.personalbank.enablebanking.domain.model.Money source);

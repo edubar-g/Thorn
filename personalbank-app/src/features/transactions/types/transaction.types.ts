@@ -13,6 +13,7 @@ export interface TransactionResponse {
   balanceAfterTransaction: MoneyResponse | null
   accountName?: string | null
   bankName?: string | null
+  internalTransfer?: boolean
 }
 
 export interface TransactionPageResponse {
