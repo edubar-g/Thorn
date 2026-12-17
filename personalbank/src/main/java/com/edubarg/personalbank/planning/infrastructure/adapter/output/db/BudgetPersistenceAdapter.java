@@ -5,10 +5,13 @@ import com.edubarg.personalbank.planning.domain.model.Budget;
 import com.edubarg.personalbank.planning.domain.model.BudgetMonthlyOverride;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.entity.BudgetAssignmentEntity;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.entity.BudgetEntity;
+import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.entity.TransactionShareEntity;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.mapper.PlanningEntityMapper;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.BudgetAssignmentRepository;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.BudgetMonthlyLimitRepository;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.BudgetRepository;
+import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.TransactionShareRepository;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,6 +28,7 @@ public class BudgetPersistenceAdapter implements BudgetPort {
     private final BudgetRepository budgetRepository;
     private final BudgetMonthlyLimitRepository monthlyLimitRepository;
     private final BudgetAssignmentRepository assignmentRepository;
+    private final TransactionShareRepository transactionShareRepository;
     private final PlanningEntityMapper mapper;
 
     @Override
@@ -109,5 +113,29 @@ public class BudgetPersistenceAdapter implements BudgetPort {
     @Transactional
     public void deleteAssignmentsByBudget(UUID budgetId) {
         assignmentRepository.deleteByBudgetId(budgetId);
+    }
+
+    @Override
+    public Map<String, BigDecimal> findAllTransactionShares() {
+        Map<String, BigDecimal> result = new LinkedHashMap<>();
+        for (TransactionShareEntity entity : transactionShareRepository.findAll()) {
+            result.put(entity.getTransactionKey(), entity.getAmount());
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional
+    public void saveTransactionShare(String transactionKey, BigDecimal amount) {
+        transactionShareRepository.save(TransactionShareEntity.builder()
+                .transactionKey(transactionKey)
+                .amount(amount)
+                .build());
+    }
+
+    @Override
+    @Transactional
+    public void deleteTransactionShare(String transactionKey) {
+        transactionShareRepository.deleteById(transactionKey);
     }
 }

@@ -1,4 +1,5 @@
-import { X } from 'lucide-react'
+import { Check, X } from 'lucide-react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BankLogo } from '../../../components/ui/bank-logo'
 import { useBackHandler } from '../../../lib/back-handler'
@@ -14,15 +15,128 @@ import {
 
 interface TransactionDetailModalProps {
   transaction: TransactionResponse | null
+  myShare?: number | null
   isUpdatingTransfer?: boolean
+  isUpdatingShare?: boolean
   onToggleInternalTransfer?: (txKey: string, nextValue: boolean) => void
+  onSaveShare?: (txKey: string, amount: number | null) => void
   onClose: () => void
+}
+
+function MyShareRow({
+  txKey,
+  maxAmount,
+  currency,
+  savedShare,
+  disabled,
+  onSave,
+}: {
+  txKey: string
+  maxAmount: number
+  currency: string
+  savedShare: number | null
+  disabled: boolean
+  onSave: (txKey: string, amount: number | null) => void
+}) {
+  const [draft, setDraft] = useState(() =>
+    savedShare != null ? String(savedShare) : '',
+  )
+
+  const trimmed = draft.trim().replace(',', '.')
+  const parsed = trimmed === '' ? null : Number(trimmed)
+  const isValid =
+    parsed === null ||
+    (Number.isFinite(parsed) && parsed >= 0 && parsed <= maxAmount)
+  const normalizedSaved = savedShare != null ? Number(savedShare) : null
+  const isDirty = isValid && parsed !== normalizedSaved
+
+  const commit = () => {
+    if (!isValid || !isDirty || disabled) return
+    const nextValue =
+      parsed === null ? null : Math.round(parsed * 100) / 100
+    onSave(txKey, nextValue)
+  }
+
+  const handleClear = () => {
+    setDraft('')
+    if (normalizedSaved !== null && !disabled) {
+      onSave(txKey, null)
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <label
+        htmlFor="tx-my-share-input"
+        className="text-xs font-medium text-slate-600"
+      >
+        Mi parte
+      </label>
+      <div className="flex items-center gap-1.5">
+        <div className="relative flex items-center">
+          <input
+            id="tx-my-share-input"
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0"
+            max={maxAmount}
+            value={draft}
+            disabled={disabled}
+            placeholder={maxAmount.toFixed(2)}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                commit()
+              }
+            }}
+            className={`w-24 rounded-lg border bg-slate-50 pl-2.5 pr-6 py-1 text-right text-xs font-semibold tabular-nums text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none disabled:opacity-50 ${
+              isValid
+                ? 'border-slate-200 focus:border-slate-900'
+                : 'border-rose-400 focus:border-rose-600'
+            }`}
+          />
+          <span className="pointer-events-none absolute right-2 text-[11px] font-medium text-slate-400">
+            {currency === 'EUR' ? '€' : currency}
+          </span>
+        </div>
+        {isDirty && (
+          <button
+            type="button"
+            disabled={disabled}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={commit}
+            aria-label="Guardar mi parte"
+            className="p-1 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <Check className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {!isDirty && normalizedSaved !== null && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={handleClear}
+            aria-label="Restaurar importe completo"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+    </div>
+  )
 }
 
 export function TransactionDetailModal({
   transaction,
+  myShare = null,
   isUpdatingTransfer = false,
+  isUpdatingShare = false,
   onToggleInternalTransfer,
+  onSaveShare,
   onClose,
 }: TransactionDetailModalProps) {
   useBackHandler(Boolean(transaction), onClose)
@@ -160,22 +274,35 @@ export function TransactionDetailModal({
               </div>
             )}
 
-          {onToggleInternalTransfer && (
-            <div className="pt-4 border-t border-slate-200">
-              <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
-                <span className="text-xs font-medium text-slate-600">
-                  Movimiento entre mis cuentas
-                </span>
-                <input
-                  type="checkbox"
-                  checked={isTransfer}
-                  disabled={isUpdatingTransfer}
-                  onChange={(e) =>
-                    onToggleInternalTransfer(txKey, e.target.checked)
-                  }
-                  className="h-4 w-4 rounded border-slate-300 accent-slate-900 cursor-pointer disabled:opacity-50"
+          {(onToggleInternalTransfer || (isDebit && onSaveShare)) && (
+            <div className="pt-4 border-t border-slate-200 space-y-3">
+              {isDebit && onSaveShare && (
+                <MyShareRow
+                  key={`${txKey}-${myShare ?? 'full'}`}
+                  txKey={txKey}
+                  maxAmount={Math.abs(signedAmount)}
+                  currency={transaction.money?.currency || 'EUR'}
+                  savedShare={myShare}
+                  disabled={isUpdatingShare}
+                  onSave={onSaveShare}
                 />
-              </label>
+              )}
+              {onToggleInternalTransfer && (
+                <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
+                  <span className="text-xs font-medium text-slate-600">
+                    Movimiento entre mis cuentas
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={isTransfer}
+                    disabled={isUpdatingTransfer}
+                    onChange={(e) =>
+                      onToggleInternalTransfer(txKey, e.target.checked)
+                    }
+                    className="h-4 w-4 rounded border-slate-300 accent-slate-900 cursor-pointer disabled:opacity-50"
+                  />
+                </label>
+              )}
             </div>
           )}
         </div>

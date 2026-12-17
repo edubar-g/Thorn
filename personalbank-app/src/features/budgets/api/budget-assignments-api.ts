@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../../../lib/api-client'
+import { monthlyLimitKeys } from '../../dashboard/api/monthly-limit-api'
 import { budgetsKeys } from './budgets-api'
 
 export type BudgetAssignmentsMap = Record<string, string>
@@ -40,6 +41,7 @@ export function useAssignBudgetMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: budgetAssignmentsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: monthlyLimitKeys.all }),
       ]),
   })
 }

@@ -9,6 +9,10 @@ import {
 } from '../../features/budgets/api/budget-assignments-api'
 import { budgetsQueryOptions } from '../../features/budgets/api/budgets-api'
 import {
+  transactionSharesQueryOptions,
+  useSetTransactionShareMutation,
+} from '../../features/budgets/api/transaction-shares-api'
+import {
   billingCyclesQueryOptions,
   useDeleteBillingCycleMutation,
   useMarkBillingCycleMutation,
@@ -29,6 +33,7 @@ import type {
   TransactionResponse,
 } from '../../features/transactions/types/transaction.types'
 import {
+  getTransactionKey,
   isExpense,
   isIncome,
   matchesSearch,
@@ -62,8 +67,10 @@ export function TransactionsRoute() {
   )
   const budgetsQuery = useQuery(budgetsQueryOptions())
   const assignmentsQuery = useQuery(budgetAssignmentsQueryOptions())
+  const sharesQuery = useQuery(transactionSharesQueryOptions())
   const billingCyclesQuery = useQuery(billingCyclesQueryOptions())
   const assignBudgetMutation = useAssignBudgetMutation()
+  const setTransactionShareMutation = useSetTransactionShareMutation()
   const markBillingCycleMutation = useMarkBillingCycleMutation()
   const deleteBillingCycleMutation = useDeleteBillingCycleMutation()
   const setInternalTransferMutation = useSetInternalTransferMutation()
@@ -73,6 +80,7 @@ export function TransactionsRoute() {
     () => assignmentsQuery.data ?? {},
     [assignmentsQuery.data],
   )
+  const shares = useMemo(() => sharesQuery.data ?? {}, [sharesQuery.data])
   const billingCycles = useMemo(
     () => billingCyclesQuery.data ?? [],
     [billingCyclesQuery.data],
@@ -182,6 +190,7 @@ export function TransactionsRoute() {
           transactions={filteredTransactions}
           categories={budgets}
           assignments={assignments}
+          shares={shares}
           billingCycles={billingCycles}
           hasNextPage={Boolean(transactionsQuery.hasNextPage)}
           isFetchingNextPage={transactionsQuery.isFetchingNextPage}
@@ -205,7 +214,13 @@ export function TransactionsRoute() {
 
       <TransactionDetailModal
         transaction={selectedTransaction}
+        myShare={
+          selectedTransaction
+            ? (shares[getTransactionKey(selectedTransaction)] ?? null)
+            : null
+        }
         isUpdatingTransfer={setInternalTransferMutation.isPending}
+        isUpdatingShare={setTransactionShareMutation.isPending}
         onToggleInternalTransfer={(txKey, nextValue) => {
           setSelectedTransaction((current) =>
             current ? { ...current, internalTransfer: nextValue } : null,
@@ -215,6 +230,9 @@ export function TransactionsRoute() {
             internalTransfer: nextValue,
           })
         }}
+        onSaveShare={(txKey, amount) =>
+          setTransactionShareMutation.mutate({ txKey, amount })
+        }
         onClose={() => setSelectedTransaction(null)}
       />
     </div>

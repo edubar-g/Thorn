@@ -28,6 +28,7 @@ interface TransactionListProps {
   transactions: TransactionResponse[]
   categories: TransactionCategoryOption[]
   assignments: Record<string, string>
+  shares?: Record<string, number>
   billingCycles?: BillingCycleStart[]
   hasNextPage: boolean
   isFetchingNextPage: boolean
@@ -51,6 +52,7 @@ export function TransactionList({
   transactions,
   categories,
   assignments,
+  shares = {},
   billingCycles = [],
   hasNextPage,
   isFetchingNextPage,
@@ -112,6 +114,7 @@ export function TransactionList({
                 const txKey = getTransactionKey(tx)
                 const txDate = getTransactionDate(tx)
                 const matchedCycle = cycleByTxKey.get(txKey)
+                const myShare = shares[txKey]
                 const accountLabel = tx.accountName || tx.bankName
                 const assignedId = assignments[txKey]
                 const assignedCategory = assignedId
@@ -249,16 +252,26 @@ export function TransactionList({
                         {status.label}
                       </span>
 
-                      <span
-                        className={`text-sm font-semibold tabular-nums whitespace-nowrap ${
-                          isDebit ? 'text-rose-700' : 'text-emerald-700'
-                        }`}
-                      >
-                        {formatSignedMoney(
-                          signedAmount,
-                          tx.money?.currency || 'EUR',
+                      <div className="flex flex-col items-end">
+                        <span
+                          className={`text-sm font-semibold tabular-nums whitespace-nowrap ${
+                            isDebit ? 'text-rose-700' : 'text-emerald-700'
+                          }`}
+                        >
+                          {formatSignedMoney(
+                            signedAmount,
+                            tx.money?.currency || 'EUR',
+                          )}
+                        </span>
+                        {isDebit && myShare != null && (
+                          <span className="text-[11px] font-medium text-rose-700 tabular-nums whitespace-nowrap">
+                            {formatSignedMoney(
+                              -Math.abs(myShare),
+                              tx.money?.currency || 'EUR',
+                            )}
+                          </span>
                         )}
-                      </span>
+                      </div>
                     </div>
                   </div>
                 )

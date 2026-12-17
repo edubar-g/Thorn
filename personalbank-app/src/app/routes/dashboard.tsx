@@ -15,6 +15,10 @@ import {
 } from '../../features/budgets/api/budget-assignments-api'
 import { budgetsQueryOptions } from '../../features/budgets/api/budgets-api'
 import {
+  transactionSharesKeys,
+  transactionSharesQueryOptions,
+} from '../../features/budgets/api/transaction-shares-api'
+import {
   BudgetsWidget,
   type BudgetsWidgetHandle,
 } from '../../features/budgets/components/budgets-widget'
@@ -105,6 +109,7 @@ export function DashboardRoute() {
     ),
   )
   const assignmentsQuery = useQuery(budgetAssignmentsQueryOptions())
+  const sharesQuery = useQuery(transactionSharesQueryOptions())
   const assignBudgetMutation = useAssignBudgetMutation()
 
   const accounts = useMemo(
@@ -120,6 +125,7 @@ export function DashboardRoute() {
     () => assignmentsQuery.data ?? {},
     [assignmentsQuery.data],
   )
+  const shares = useMemo(() => sharesQuery.data ?? {}, [sharesQuery.data])
 
   const goalAccountOptions: GoalAccountOption[] = useMemo(
     () =>
@@ -154,6 +160,38 @@ export function DashboardRoute() {
       }))
     return computeMonthlyMetrics(items, monthRange.dateFrom, monthRange.dateTo)
   }, [transactions, monthRange.dateFrom, monthRange.dateTo])
+
+  const budgetedDailySeries = useMemo(() => {
+    const activeBudgetIds = new Set(budgets.map((budget) => budget.id))
+    const items = transactions
+      .filter((tx) => {
+        if (tx.internalTransfer) return false
+        const assignedBudgetId = assignments[getTransactionKey(tx)]
+        return Boolean(assignedBudgetId && activeBudgetIds.has(assignedBudgetId))
+      })
+      .map((tx) => {
+        const txKey = getTransactionKey(tx)
+        const signed = getSignedAmount(tx)
+        const share = shares[txKey]
+        const effectiveSigned =
+          signed < 0 && share != null ? -Math.abs(share) : signed
+        return {
+          date: getTransactionDate(tx),
+          title: getTransactionTitle(tx),
+          signedAmount: effectiveSigned,
+          currency: tx.money?.currency || 'EUR',
+        }
+      })
+    return computeMonthlyMetrics(items, monthRange.dateFrom, monthRange.dateTo)
+      .dailySeries
+  }, [
+    transactions,
+    budgets,
+    assignments,
+    shares,
+    monthRange.dateFrom,
+    monthRange.dateTo,
+  ])
 
   const recentExpenses: RecentExpenseItem[] = useMemo(() => {
     const expenses: RecentExpenseItem[] = []
@@ -207,6 +245,7 @@ export function DashboardRoute() {
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
         queryClient.invalidateQueries({ queryKey: ['budgets'] }),
         queryClient.invalidateQueries({ queryKey: ['budget-assignments'] }),
+        queryClient.invalidateQueries({ queryKey: transactionSharesKeys.all }),
         queryClient.invalidateQueries({ queryKey: ['goals'] }),
         queryClient.invalidateQueries({ queryKey: ['recurring-expenses'] }),
         queryClient.invalidateQueries({ queryKey: ['installments'] }),
@@ -337,7 +376,7 @@ export function DashboardRoute() {
                     limitAmount={monthlyLimitAmount}
                     remainingAmount={monthlyRemainingAmount}
                     currency={limitCurrency}
-                    dailySeries={metrics.dailySeries}
+                    dailySeries={budgetedDailySeries}
                     isCurrentMonth={isCurrentMonth}
                     onAction={handleRemainingArcAction}
                   />

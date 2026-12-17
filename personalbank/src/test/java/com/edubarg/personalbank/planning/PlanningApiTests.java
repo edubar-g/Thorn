@@ -15,6 +15,7 @@ import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.reposi
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.GoalRepository;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.InstallmentRepository;
 import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.RecurringExpenseRepository;
+import com.edubarg.personalbank.planning.infrastructure.adapter.output.db.repository.TransactionShareRepository;
 import java.math.BigDecimal;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -49,6 +50,7 @@ class PlanningApiTests {
     @Autowired private BudgetRepository budgets;
     @Autowired private BudgetMonthlyLimitRepository budgetMonthlyLimits;
     @Autowired private BudgetAssignmentRepository assignments;
+    @Autowired private TransactionShareRepository transactionShares;
     @Autowired private BillingCycleStartRepository billingCycles;
     @Autowired private GoalRepository goals;
     @Autowired private InstallmentRepository installments;
@@ -69,6 +71,7 @@ class PlanningApiTests {
     @BeforeEach
     void clean() {
         assignments.deleteAll();
+        transactionShares.deleteAll();
         billingCycles.deleteAll();
         budgetMonthlyLimits.deleteAll();
         budgets.deleteAll();
@@ -232,7 +235,7 @@ class PlanningApiTests {
     }
 
     @Test
-    void monthlyLimitComputesRemainingDynamicallyFromMonthlyBudgetsAndAllExpenses() throws Exception {
+    void monthlyLimitComputesRemainingDynamicallyFromMonthlyBudgetsAndAssignedExpensesOnly() throws Exception {
         accounts.save(PersonalBankEntity.builder().identificationHash("acc-limit").id(SAVINGS_ACCOUNT_ID)
                 .bankName("BBVA").iban("ES1234").currency("EUR").build());
         transactions.saveAll(List.of(
@@ -246,22 +249,26 @@ class PlanningApiTests {
                         .bookingDate(LocalDate.of(2026, 12, 6)).status("BOOK").creditDebitIndicator("CRDT")
                         .money(MoneyEntity.builder().amount(new BigDecimal("1500.00")).currency("EUR").build()).build()));
 
-        // Without budgets, limitAmount and remainingAmount are null
+        // Without budgets, limitAmount and remainingAmount are null and spentAmount is 0
         mvc.perform(get("/api/monthly-limit")
                         .param("dateFrom", "2026-12-01")
                         .param("dateTo", "2026-12-31"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.limitAmount").isEmpty())
-                .andExpect(jsonPath("$.spentAmount").value(150.0))
+                .andExpect(jsonPath("$.spentAmount").value(0))
                 .andExpect(jsonPath("$.remainingAmount").isEmpty());
 
-        mvc.perform(post("/api/budgets")
+        MvcResult createdHome = mvc.perform(post("/api/budgets")
                         .param("month", "2026-12")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Vivienda","emoji":"home","limitAmount":500.00,"currency":"EUR"}
                                 """))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andReturn();
+        String homeBudgetId = createdHome.getResponse().getContentAsString()
+                .replaceAll(".*\"id\"\\s*:\\s*\"([^\"]+)\".*", "$1");
+
         mvc.perform(post("/api/budgets")
                         .param("month", "2026-12")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -270,15 +277,37 @@ class PlanningApiTests {
                                 """))
                 .andExpect(status().isCreated());
 
-        // Sum of budgets (850.00) minus ALL expenses (120.50 + 29.50 = 150.00) = 700.00
+        mvc.perform(put("/api/budgets/assignments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"transactionKey\":\"exp-1\",\"budgetId\":\"" + homeBudgetId + "\"}"))
+                .andExpect(status().isNoContent());
+
+        // Sum of budgets (850.00) minus assigned expenses only (120.50; ignores unassigned 29.50) = 729.50
         mvc.perform(get("/api/monthly-limit")
                         .param("dateFrom", "2026-12-01")
                         .param("dateTo", "2026-12-31"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.limitAmount").value(850.0))
-                .andExpect(jsonPath("$.spentAmount").value(150.0))
-                .andExpect(jsonPath("$.remainingAmount").value(700.0))
+                .andExpect(jsonPath("$.spentAmount").value(120.5))
+                .andExpect(jsonPath("$.remainingAmount").value(729.5))
                 .andExpect(jsonPath("$.currency").value("EUR"));
+
+        // Setting "Mi parte" (40.00) on exp-1 reduces budgeted spent to 40.00 and raises remaining to 810.00
+        mvc.perform(put("/api/budgets/shares")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"transactionKey\":\"exp-1\",\"amount\":40.00}"))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/budgets/shares"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['exp-1']").value(40.0));
+
+        mvc.perform(get("/api/monthly-limit")
+                        .param("dateFrom", "2026-12-01")
+                        .param("dateTo", "2026-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.spentAmount").value(40.0))
+                .andExpect(jsonPath("$.remainingAmount").value(810.0));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.edubarg.personalbank.planning.application.port.output;
 
 import com.edubarg.personalbank.planning.domain.model.Budget;
 import com.edubarg.personalbank.planning.domain.model.BudgetMonthlyOverride;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -21,4 +22,7 @@ public interface BudgetPort {
     void saveAssignment(String transactionKey, UUID budgetId);
     void deleteAssignment(String transactionKey);
     void deleteAssignmentsByBudget(UUID budgetId);
+    Map<String, BigDecimal> findAllTransactionShares();
+    void saveTransactionShare(String transactionKey, BigDecimal amount);
+    void deleteTransactionShare(String transactionKey);
 }

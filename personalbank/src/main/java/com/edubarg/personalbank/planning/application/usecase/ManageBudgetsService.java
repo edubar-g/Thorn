@@ -19,8 +19,10 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -41,11 +43,15 @@ public class ManageBudgetsService implements ManageBudgetsUseCase {
         Map<UUID, BigDecimal> spentByBudget = new HashMap<>();
 
         if (!assignments.isEmpty()) {
+            Map<String, BigDecimal> shares = budgets.findAllTransactionShares();
             List<ExpenseSnapshot> expenses = banking.findExpenses(dateFrom, dateTo);
             for (ExpenseSnapshot expense : expenses) {
                 UUID budgetId = assignments.get(expense.transactionKey());
                 if (Objects.nonNull(budgetId)) {
-                    spentByBudget.merge(budgetId, expense.amount().abs(), BigDecimal::add);
+                    BigDecimal effectiveAmount = shares.getOrDefault(
+                            expense.transactionKey(),
+                            expense.amount().abs());
+                    spentByBudget.merge(budgetId, effectiveAmount.abs(), BigDecimal::add);
                 }
             }
         }
@@ -157,6 +163,27 @@ public class ManageBudgetsService implements ManageBudgetsUseCase {
             throw new NoSuchElementException("Budget not found: " + budgetId);
         }
         budgets.saveAssignment(key, budgetId);
+    }
+
+    @Override
+    public Map<String, BigDecimal> listTransactionShares() {
+        return budgets.findAllTransactionShares();
+    }
+
+    @Override
+    public void setTransactionShare(String transactionKey, BigDecimal amount) {
+        if (!StringUtils.hasText(transactionKey)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "transactionKey is required");
+        }
+        String key = transactionKey.trim();
+        if (Objects.isNull(amount)) {
+            budgets.deleteTransactionShare(key);
+            return;
+        }
+        if (amount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Share amount must be zero or positive");
+        }
+        budgets.saveTransactionShare(key, amount);
     }
 
     private Budget normalize(UUID id, Budget budget, String createdMonth) {

@@ -18,7 +18,9 @@ import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.I
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.MonthlyLimitResponse;
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.RecurringExpenseRequest;
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.RecurringExpenseResponse;
+import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.dto.TransactionShareRequest;
 import com.edubarg.personalbank.planning.infrastructure.adapter.input.rest.mapper.PlanningRestMapper;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +83,17 @@ public class PlanningController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void assignBudget(@RequestBody BudgetAssignmentRequest request) {
         budgets.assignTransaction(request.transactionKey(), request.budgetId());
+    }
+
+    @GetMapping("/budgets/shares")
+    public Map<String, BigDecimal> listTransactionShares() {
+        return budgets.listTransactionShares();
+    }
+
+    @PutMapping("/budgets/shares")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setTransactionShare(@RequestBody TransactionShareRequest request) {
+        budgets.setTransactionShare(request.transactionKey(), request.amount());
     }
 
     @GetMapping("/goals")
